@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>咖啡续命站</title>
+<style>
+  :root{
+    --bg:#1a120d; --card:#251a12; --card2:#2e2118; --line:#3d2c1e;
+    --text:#f3e9dd; --sub:#a8917a; --gold:#e8a34c; --gold2:#f5c97e;
+    --danger:#e05a5a; --ok:#7dc98f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center}
+  .app{width:100%;max-width:420px;padding:22px 18px 40px}
+  h1{font-size:21px;text-align:center}
+  .date{text-align:center;color:var(--sub);font-size:13px;margin:4px 0 16px}
+  .card{background:var(--card);border-radius:16px;padding:20px;border:1px solid var(--line);margin-bottom:14px}
+
+  /* character */
+  .char{text-align:center;margin-bottom:6px}
+  .face{font-size:56px;display:inline-block;transition:transform .3s}
+  .face.buzz{animation:shake .12s infinite}
+  @keyframes shake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(1px,-1px) rotate(2deg)}50%{transform:translate(-1px,1px) rotate(-2deg)}75%{transform:translate(1px,1px) rotate(1deg)}}
+  .mood{font-size:14px;color:var(--gold2);margin-top:6px;min-height:20px}
+
+  /* caffeine meter */
+  .meter-wrap{margin-top:14px}
+  .meter-label{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:6px}
+  .meter{height:14px;background:var(--card2);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .meter .bar{height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#8a5a2b,var(--gold));transition:width .5s,background .5s}
+  .meter .bar.hot{background:linear-gradient(90deg,var(--gold),var(--danger))}
+  .mg{text-align:right;font-size:12px;color:var(--sub);margin-top:4px}
+
+  /* drink buttons */
+  .drinks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .drink{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 4px;text-align:center;cursor:pointer;color:var(--text);transition:transform .1s}
+  .drink:active{transform:scale(.94)}
+  .drink .ico{font-size:26px}
+  .drink .nm{font-size:13px;margin-top:4px}
+  .drink .cf{font-size:11px;color:var(--sub)}
+
+  .row{display:flex;gap:10px;margin-top:12px}
+  .btn-sm{flex:1;padding:9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--sub);font-size:13px;cursor:pointer}
+
+  /* badges */
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12px;padding:6px 10px;border-radius:20px;border:1px solid var(--line);color:var(--sub);background:var(--card2)}
+  .badge.got{color:var(--gold2);border-color:var(--gold)}
+  .sec-title{font-size:14px;color:var(--sub);margin-bottom:10px}
+
+  .stats{display:flex;text-align:center}
+  .stats div{flex:1}
+  .stats b{display:block;font-size:21px;color:var(--gold2)}
+  .stats span{font-size:12px;color:var(--sub)}
+
+  .log{list-style:none}
+  .log li{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .log li:last-child{border-bottom:none}
+  .log .del{color:var(--danger);cursor:pointer;font-size:13px}
+  .empty{color:var(--sub);font-size:13px;text-align:center;padding:6px 0}
+
+  .toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:rgba(243,233,221,.95);color:#2a1c10;padding:10px 18px;border-radius:20px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s;max-width:86vw;text-align:center}
+  .toast.show{opacity:1}
+  .float{position:fixed;font-size:24px;pointer-events:none;animation:rise 1s forwards}
+  @keyframes rise{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-80px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>☕ 咖啡续命站</h1>
+  <div class="date" id="date"></div>
+
+  <div class="card">
+    <div class="char">
+      <span class="face" id="face">😴</span>
+      <div class="mood" id="mood">电量耗尽，急需咖啡因…</div>
+    </div>
+    <div class="meter-wrap">
+      <div class="meter-label"><span>体内咖啡因（估算）</span><span>建议上限 400mg</span></div>
+      <div class="meter"><div class="bar" id="bar"></div></div>
+      <div class="mg" id="mg">0 mg</div>
+    </div>
+    <div class="drinks" id="drinks"></div>
+    <div class="row">
+      <button class="btn-sm" id="undo">撤销上一杯</button>
+      <button class="btn-sm" id="reset">清零今天</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-title">成就徽章</div>
+    <div class="badges" id="badges"></div>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div><b id="st-total">0</b><span>累计杯数</span></div>
+      <div><b id="st-days">0</b><span>喝咖啡天数</span></div>
+      <div><b id="st-streak">0</b><span>连续天数</span></div>
+      <div><b id="st-fav">-</b><span>最爱</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-title">今日记录</div>
+    <ul class="log" id="log"></ul>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DRINKS = [
+  {id:'espresso', ico:'⚡', nm:'浓缩',   mg:65},
+  {id:'americano',ico:'🖤', nm:'美式',   mg:120},
+  {id:'latte',    ico:'🥛', nm:'拿铁',   mg:85},
+  {id:'cappu',    ico:'☁️', nm:'卡布奇诺',mg:80},
+  {id:'coldbrew', ico:'🧊', nm:'冷萃',   mg:155},
+  {id:'decaf',    ico:'🌙', nm:'低因',   mg:8},
+];
+const LIMIT = 400, HALFLIFE_H = 5;
+const KEY = 'coffee-tracker-v1';
+const store = JSON.parse(localStorage.getItem(KEY) || '{}'); // {'YYYY-MM-DD':[{t:'09:12',ts:epoch,d:'latte'}]}
+
+const dkey = x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+const today = ()=>dkey(new Date());
+const cups = ()=>store[today()]||[];
+const save = ()=>localStorage.setItem(KEY, JSON.stringify(store));
+const drink = id=>DRINKS.find(x=>x.id===id);
+
+// caffeine remaining with 5h half-life
+function caffeine(){
+  const now = Date.now();
+  let sum = 0;
+  for(const day of Object.values(store))
+    for(const c of day){
+      const hrs = (now - c.ts)/3600000;
+      if(hrs < 48) sum += drink(c.d).mg * Math.pow(0.5, hrs/HALFLIFE_H);
+    }
+  return Math.round(sum);
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2000);
+}
+function floatEmoji(ico){
+  const f = document.createElement('div');
+  f.className='float'; f.textContent=ico;
+  f.style.left = (30+Math.random()*40)+'vw'; f.style.top='55vh';
+  document.body.appendChild(f);
+  setTimeout(()=>f.remove(),1000);
+}
+
+const MOODS = [
+  {max:0,   face:'😴', txt:'电量耗尽，急需咖啡因…'},
+  {max:80,  face:'🥱', txt:'刚开机，还在加载中'},
+  {max:180, face:'🙂', txt:'状态回暖，可以干活了'},
+  {max:300, face:'😎', txt:'咖啡因在线，效率拉满'},
+  {max:400, face:'🤩', txt:'灵感爆棚！今天我能写十个PPT'},
+  {max:1e9, face:'🫨', txt:'心跳加速…今天到此为止，喝点水吧！'},
+];
+function mood(mg, n){
+  if(n===0) return MOODS[0];
+  return MOODS.find(m=>mg<=m.max && m.max>0) || MOODS[MOODS.length-1];
+}
+
+const BADGES = [
+  {id:'first',  nm:'☕ 初尝人间', test:s=>s.total>=1},
+  {id:'c10',    nm:'🔟 十杯达人', test:s=>s.total>=10},
+  {id:'c50',    nm:'🏅 五十杯老炮', test:s=>s.total>=50},
+  {id:'c100',   nm:'👑 百杯传说', test:s=>s.total>=100},
+  {id:'early',  nm:'🌅 早八战士', test:s=>s.early},
+  {id:'night',  nm:'🦉 深夜续命', test:s=>s.night},
+  {id:'s3',     nm:'🔥 连喝三天', test:s=>s.streak>=3},
+  {id:'s7',     nm:'⚡ 连喝七天', test:s=>s.streak>=7},
+  {id:'variety',nm:'🌈 品鉴大师', test:s=>s.kinds>=6},
+  {id:'over',   nm:'🫨 超频勇士', test:s=>s.over},
+];
+
+function allStats(){
+  let total=0, days=0, early=false, night=false, over=false;
+  const kinds = new Set(), cnt = {};
+  for(const [d,arr] of Object.entries(store)){
+    if(!arr.length) continue;
+    days++;
+    let dayMg = 0;
+    for(const c of arr){
+      total++; kinds.add(c.d); cnt[c.d]=(cnt[c.d]||0)+1;
+      dayMg += drink(c.d).mg;
+      const h = new Date(c.ts).getHours();
+      if(h<9) early=true;
+      if(h>=22) night=true;
+    }
+    if(dayMg>LIMIT) over=true;
+  }
+  let streak=0, dt=new Date();
+  if(!(store[dkey(dt)]||[]).length) dt.setDate(dt.getDate()-1);
+  while((store[dkey(dt)]||[]).length){streak++; dt.setDate(dt.getDate()-1);}
+  let fav='-', mx=0;
+  for(const [k,v] of Object.entries(cnt)) if(v>mx){mx=v;fav=drink(k).ico;}
+  return {total, days, early, night, over, streak, kinds:kinds.size, fav};
+}
+
+function render(){
+  const n = cups().length, mg = caffeine();
+  document.getElementById('date').textContent = today();
+  const m = mood(mg, n);
+  const face = document.getElementById('face');
+  face.textContent = m.face;
+  face.classList.toggle('buzz', mg>LIMIT);
+  document.getElementById('mood').textContent = m.txt;
+  const bar = document.getElementById('bar');
+  bar.style.width = Math.min(mg/LIMIT*100,100)+'%';
+  bar.classList.toggle('hot', mg>LIMIT*0.8);
+  document.getElementById('mg').textContent = mg+' mg'+(n?'（今日 '+n+' 杯）':'');
+
+  const log = document.getElementById('log');
+  log.innerHTML = '';
+  if(!n) log.innerHTML='<div class="empty">今天还没喝，来一杯？</div>';
+  cups().forEach((c,i)=>{
+    const d = drink(c.d);
+    const li = document.createElement('li');
+    li.innerHTML = '<span>'+d.ico+' '+d.nm+' · '+c.t+' · '+d.mg+'mg</span><span class="del" data-i="'+i+'">删除</span>';
+    log.appendChild(li);
+  });
+
+  const s = allStats();
+  document.getElementById('st-total').textContent = s.total;
+  document.getElementById('st-days').textContent = s.days;
+  document.getElementById('st-streak').textContent = s.streak;
+  document.getElementById('st-fav').textContent = s.fav;
+
+  const got = JSON.parse(localStorage.getItem(KEY+'-badges')||'[]');
+  const newly = [];
+  BADGES.forEach(b=>{ if(b.test(s) && !got.includes(b.id)){got.push(b.id); newly.push(b.nm);} });
+  localStorage.setItem(KEY+'-badges', JSON.stringify(got));
+  const bw = document.getElementById('badges');
+  bw.innerHTML = '';
+  BADGES.forEach(b=>{
+    const el = document.createElement('span');
+    el.className = 'badge'+(got.includes(b.id)?' got':'');
+    el.textContent = b.nm;
+    bw.appendChild(el);
+  });
+  if(newly.length) setTimeout(()=>toast('🎉 解锁成就：'+newly.join('、')), 600);
+}
+
+const dw = document.getElementById('drinks');
+DRINKS.forEach(d=>{
+  const b = document.createElement('button');
+  b.className='drink';
+  b.innerHTML = '<div class="ico">'+d.ico+'</div><div class="nm">'+d.nm+'</div><div class="cf">'+d.mg+'mg</div>';
+  b.onclick = ()=>{
+    const now = new Date();
+    (store[today()] = cups()).push({
+      t:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),
+      ts:now.getTime(), d:d.id
+    });
+    save(); floatEmoji(d.ico); render();
+    const mg = caffeine();
+    if(mg>LIMIT) toast('⚠️ 咖啡因超 '+LIMIT+'mg 了，今天别再喝啦');
+    else toast(d.ico+' '+d.nm+'下肚，续命成功');
+  };
+  dw.appendChild(b);
+});
+
+document.getElementById('undo').onclick = ()=>{
+  if(!cups().length) return toast('今天还没喝呢');
+  cups().pop(); save(); render();
+};
+document.getElementById('reset').onclick = ()=>{
+  if(!cups().length) return;
+  if(confirm('确定清零今天的记录？')){store[today()]=[]; save(); render();}
+};
+document.getElementById('log').onclick = e=>{
+  if(e.target.classList.contains('del')){cups().splice(+e.target.dataset.i,1); save(); render();}
+};
+render();
+setInterval(render, 60000); // caffeine decays over time
+</script>
+</body>
+</html>
